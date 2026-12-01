@@ -1,0 +1,78 @@
+name: Build Firefox AppImage
+
+on:
+  schedule:
+    - cron: "17 5 * * *" # daily; builds only when Firefox or this repo changed
+  push:
+    branches: [main]
+    paths:
+      - "appdir/**"
+      - "tests/**"
+      - "build.sh"
+      - ".github/workflows/build.yml"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild even if this release already exists"
+        type: boolean
+        default: false
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check for a new build
+        id: check
+        run: |
+          version=$(curl -fsSL https://product-details.mozilla.org/1.0/firefox_versions.json |
+            python3 -c 'import json,sys; print(json.load(sys.stdin)["LATEST_FIREFOX_VERSION"])')
+          tag="v$version-$(git rev-parse --short=7 HEAD)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" >/dev/null 2>&1 && [ "${{ inputs.force }}" != "true" ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "Release $tag already exists, nothing to do." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install runtime libraries for the headless self-test
+        if: steps.check.outputs.build == 'true'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libgtk-3-0t64 libasound2t64 libdbus-glib-1-2 libx11-xcb1 desktop-file-utils
+
+      - name: Build and self-test
+        if: steps.check.outputs.build == 'true'
+        run: FIREFOX_VERSION=${{ steps.check.outputs.version }} ./build.sh
+
+      - name: Publish release
+        if: steps.check.outputs.build == 'true'
+        run: |
+          tag=${{ steps.check.outputs.tag }}
+          gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$tag" dist/Firefox-*.AppImage dist/Firefox-*.AppImage.zsync dist/SHA256SUMS \
+            --title "Firefox ${{ steps.check.outputs.version }} ($(git rev-parse --short=7 HEAD))" \
+            --notes "Mozilla Firefox ${{ steps.check.outputs.version }} with the customizations from commit $(git rev-parse --short=7 HEAD)." \
+            --latest
+          echo "Published $tag" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the 5 newest releases
+        if: steps.check.outputs.build == 'true'
+        run: |
+          gh release list --limit 100 --json tagName,createdAt \
+            --jq 'sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
+          while read -r old; do
+            gh release delete "$old" --yes --cleanup-tag
+          done

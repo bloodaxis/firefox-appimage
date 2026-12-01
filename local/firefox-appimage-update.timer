@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for a new custom Firefox AppImage
+
+[Timer]
+OnBootSec=5min
+OnCalendar=*-*-* 08:00:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
