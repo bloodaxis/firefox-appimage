@@ -166,18 +166,16 @@
     mouseAt(pinned, "contextmenu", 2);
     const opened = await Promise.race([shown.then(() => true), sleep(3000)]);
     ok("tab context menu opens", opened);
-    const item = document.getElementById(window.BxPinnedTabGuard.menuItemId);
-    const closeItem = document.getElementById("context_closeTab");
+    const closeIds = window.BxTabContextMenu?.hiddenItems || [];
+    const visible = () =>
+      closeIds.filter(id => !document.getElementById(id)?.hidden);
+    const undoClose = document.getElementById("context_undoCloseTab");
     ok(
-      "Close Pinned Tab item shown below Close Tab",
-      opened &&
-        item &&
-        !item.hidden &&
-        closeItem.nextElementSibling === item &&
-        TabContextMenu.contextTab === pinned,
-      `hidden=${item?.hidden} next=${closeItem?.nextElementSibling?.id} ctx=${TabContextMenu.contextTab === pinned}`
+      "pinned tab menu: close entries hidden",
+      opened && closeIds.length == 3 && visible().length == 0,
+      `visible=${visible().join(",")}`
     );
-    ok("Close Tab greyed out for a pinned tab", closeItem.disabled);
+    ok("Reopen Closed Tab still shown", opened && !undoClose.hidden);
     ok(
       "Firefox arranged the menu (no layout error)",
       TabContextMenu._tabContextMenuArranged &&
@@ -185,33 +183,53 @@
       consoleErrors.join(" | ")
     );
     if (opened) {
-      const hidden = new Promise(r =>
-        menu.addEventListener("popuphidden", r, { once: true })
-      );
-      menu.activateItem(item);
-      await Promise.race([hidden, sleep(2000)]);
+      menu.hidePopup();
       await sleep(300);
     }
-    ok("Close Pinned Tab closes the pinned tab", !alive(pinned));
 
-    // Unpinned tab menu: our item hidden, Close Tab enabled.
+    // Unpinned tab and a multi-selection: close entries hidden too (Firefox
+    // re-shows them on every opening).
     const normal2 = newTab(false);
+    const normal3 = newTab(false);
     await sleep(500);
-    const shown2 = new Promise(r =>
-      menu.addEventListener("popupshown", r, { once: true })
-    );
-    mouseAt(normal2, "mousedown", 2);
-    mouseAt(normal2, "contextmenu", 2);
-    if (await Promise.race([shown2.then(() => true), sleep(3000)])) {
-      ok(
-        "unpinned tab: item hidden, Close Tab enabled",
-        item.hidden && !closeItem.disabled
-      );
-      menu.hidePopup();
+    for (const [label, setup, target] of [
+      ["unpinned tab", () => {}, normal2],
+      [
+        "multi-selected tabs",
+        () => {
+          gBrowser.selectedTab = normal2;
+          gBrowser.addToMultiSelectedTabs(normal3);
+        },
+        normal2,
+      ],
+    ]) {
+      setup();
       await sleep(200);
-    } else {
-      ok("unpinned tab: context menu opens", false);
+      const shownAgain = new Promise(r =>
+        menu.addEventListener("popupshown", r, { once: true })
+      );
+      mouseAt(target, "mousedown", 2);
+      mouseAt(target, "contextmenu", 2);
+      if (await Promise.race([shownAgain.then(() => true), sleep(3000)])) {
+        ok(
+          `${label} menu: close entries hidden`,
+          visible().length == 0,
+          `visible=${visible().join(",")}`
+        );
+        menu.hidePopup();
+        await sleep(300);
+      } else {
+        ok(`${label}: context menu opens`, false);
+      }
     }
+    gBrowser.clearMultiSelectedTabs();
+
+    // Unpinned tabs still close with the keyboard command.
+    gBrowser.selectedTab = normal3;
+    await sleep(100);
+    BrowserCommands.closeTabOrWindow({ ctrlKey: true });
+    await sleep(300);
+    ok("Ctrl+W closes an unpinned tab", !alive(normal3));
 
     // Unpin, then close normally.
     gBrowser.unpinTab(pinned2);

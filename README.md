@@ -14,9 +14,11 @@ version or this repo changed. The 5 newest releases are kept.
   pinned tabs ignore Ctrl+W/Ctrl+F4, middle click, "Close Tab" in the tab
   context menu, the File menu, the all-tabs list and extensions. A blocked
   close shows a short outline pulse on the tab, with no dialog.
-  - To close one on purpose: **"Close Pinned Tab"** in the tab context menu
-    (right below "Close Tab"), or unpin it first.
+  - To close one on purpose: unpin it first, then close it normally.
   - Closing a window or quitting Firefox works normally, without prompts.
+- **Tab context menu** (`appdir/bloodaxis/scripts/20-tab-context-menu.js`):
+  "Close Tab", "Close Duplicate Tabs" and "Close Multiple Tabs" are hidden;
+  "Reopen Closed Tab" stays.
 - **No tab tear-off**: dragging a tab out of the tab bar does not open it in
   its own window (`browser.tabs.allowTabDetach` defaults to false in
   `appdir/bloodaxis.cfg`). Dropping a tab onto another Firefox window and

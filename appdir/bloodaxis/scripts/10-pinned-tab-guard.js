@@ -6,9 +6,7 @@
 // unaffected (those never close tabs one by one), and so is moving a pinned
 // tab to another window.
 //
-// Ways to close a pinned tab on purpose:
-//   - "Close Pinned Tab" in the tab context menu (right below "Close Tab")
-//   - unpin it, then close it normally
+// To close a pinned tab on purpose, unpin it first, then close it normally.
 //
 // Runs once per browser window with the window as its global.
 (function () {
@@ -16,12 +14,6 @@
   if (window.BxPinnedTabGuard) {
     return;
   }
-
-  const MENU_ITEM_ID = "bx_context_closePinnedTab";
-  const DYNAMIC_ATTR = "bx-dynamic";
-
-  /** Tabs the user asked to close through our own menu item. */
-  const forced = new WeakSet();
 
   // Session restore replaces a window's tabs when it restores a session over
   // it; that is not the user closing a tab, so let it through. The stack is
@@ -35,7 +27,6 @@
       !!tab &&
       tab.pinned &&
       !tab.closing &&
-      !forced.has(tab) &&
       !calledBySessionStore()
     );
   }
@@ -99,81 +90,5 @@
     return originalRemoveTabs.call(this, allowed, options);
   };
 
-  function contextTabs() {
-    const tabs = TabContextMenu.contextTabs?.length
-      ? TabContextMenu.contextTabs
-      : [TabContextMenu.contextTab];
-    return tabs.filter(Boolean);
-  }
-
-  function closePinnedTabs(tabs) {
-    const pinned = tabs.filter(tab => tab.pinned && !tab.closing);
-    if (!pinned.length) {
-      return;
-    }
-    for (const tab of pinned) {
-      forced.add(tab);
-    }
-    if (pinned.length == 1) {
-      gBrowser.removeTab(pinned[0], { animate: true });
-    } else {
-      gBrowser.removeTabs(pinned);
-    }
-  }
-
-  // Context menu item. Firefox lays the tab context menu out from a fixed
-  // list and refuses to arrange it if it finds an unlisted item, unless the
-  // item matches one of its "dynamic" selectors, so register ours first.
-  const menu = document.getElementById("tabContextMenu");
-  if (menu) {
-    if (
-      Array.isArray(TabContextMenu.DYNAMIC_MENU_ITEM_SELECTORS) &&
-      !TabContextMenu.DYNAMIC_MENU_ITEM_SELECTORS.includes(`[${DYNAMIC_ATTR}]`)
-    ) {
-      TabContextMenu.DYNAMIC_MENU_ITEM_SELECTORS.push(`[${DYNAMIC_ATTR}]`);
-    }
-
-    const item = document.createXULElement("menuitem");
-    item.id = MENU_ITEM_ID;
-    item.setAttribute(DYNAMIC_ATTR, "true");
-    item.setAttribute("label", "Close Pinned Tab");
-    item.setAttribute("accesskey", "P");
-    item.hidden = true;
-    item.addEventListener("command", () => closePinnedTabs(contextTabs()));
-    menu.appendChild(item);
-
-    // Firefox's own popupshowing listener on this menu was added at window
-    // creation, so this one runs after it and sees the updated context tabs.
-    menu.addEventListener("popupshowing", event => {
-      if (event.target !== menu) {
-        return;
-      }
-      const tabs = contextTabs();
-      const pinned = tabs.filter(tab => tab.pinned);
-
-      item.hidden = pinned.length == 0;
-      item.setAttribute(
-        "label",
-        pinned.length > 1
-          ? `Close ${pinned.length} Pinned Tabs`
-          : "Close Pinned Tab"
-      );
-
-      const closeTab = document.getElementById("context_closeTab");
-      if (closeTab) {
-        // Keep the item right below "Close Tab" wherever the layout put it.
-        if (closeTab.nextElementSibling !== item) {
-          closeTab.after(item);
-        }
-        // "Close Tab" would do nothing when every selected tab is pinned.
-        closeTab.disabled = tabs.length > 0 && pinned.length == tabs.length;
-      }
-    });
-  }
-
-  window.BxPinnedTabGuard = {
-    closePinnedTabs,
-    isProtected,
-    menuItemId: MENU_ITEM_ID,
-  };
+  window.BxPinnedTabGuard = { isProtected };
 })();
