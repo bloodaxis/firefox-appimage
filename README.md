@@ -1,6 +1,6 @@
 # Firefox AppImage (Bloodaxis)
 
-Private build of Mozilla's official Firefox stable release, packed as an
+Personal build of Mozilla's official Firefox stable release, packed as an
 AppImage with my own customizations added to the install folder. Nothing is
 compiled: the build downloads Mozilla's Linux archive, checks it against
 Mozilla's SHA512SUMS, adds `appdir/`, runs a headless self-test and packs it.
@@ -49,21 +49,14 @@ version or this repo changed. The 5 newest releases are kept.
 
 ## Updating
 
-Updates are installed by hand. Either download the newest release from GitHub
-and replace `~/AppImages/firefox.appimage`, or run:
+Gear Lever: the Firefox entry uses the GitHub updater with repo
+`bloodaxis/firefox-appimage` and file `Firefox-*-x86_64.AppImage`. Any
+AppImage updater can also use the embedded zsync update information.
 
-```sh
-local/update-firefox.sh
-```
-
-It downloads the newest release with the `gh` login (the repo is private),
-checks SHA256SUMS and replaces the file with an atomic rename (a running
-Firefox keeps going; the new one starts on the next launch). The replaced
-AppImage is kept in `~/.local/share/firefox-appimage/backup/` (3 newest).
-
-Gear Lever's Firefox entry points to this repo (GithubUpdater), so it never
-falls back to the ivan-hc builds. It cannot download from a private repo,
-so its update check finds nothing.
+Or from a shell: `local/update-firefox.sh` downloads the newest release,
+checks SHA256SUMS and replaces `~/AppImages/firefox.appimage` with an atomic
+rename (a running Firefox keeps going; the new one starts on the next launch).
+The replaced AppImage is kept in `~/.local/share/firefox-appimage/backup/`.
 
 Build locally: `./build.sh` (`SKIP_SELFTEST=1` to skip the test,
 `FIREFOX_VERSION=x.y` for a specific release).

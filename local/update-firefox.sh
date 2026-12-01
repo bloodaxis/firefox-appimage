@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Installs the newest release of the private bloodaxis/firefox-appimage repo
-# as ~/AppImages/firefox.appimage, run by hand. Uses the gh login (private repo).
+# Installs the newest release of bloodaxis/firefox-appimage
+# as ~/AppImages/firefox.appimage. Uses the gh CLI.
 #
 # The file is replaced with an atomic rename: a running Firefox keeps using
 # the old one, the new one starts on the next launch. The replaced AppImage is
