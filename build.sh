@@ -21,7 +21,8 @@ mkdir -p "$work" "$dist" "$tools"
 # Mozilla's own version feed.
 version=${FIREFOX_VERSION:-$(curl -fsSL https://product-details.mozilla.org/1.0/firefox_versions.json |
   python3 -c 'import json,sys; print(json.load(sys.stdin)["LATEST_FIREFOX_VERSION"])')}
-revision=$(git rev-parse --short=7 HEAD 2>/dev/null || echo local)
+revision=${BUILD_REVISION:-$(git log -1 --format=%h --abbrev=7 -- appdir tests build.sh .github/workflows/build.yml 2>/dev/null || true)}
+revision=${revision:-local}
 name="Firefox-$version-$revision-$arch.AppImage"
 echo "Firefox $version, build revision $revision"
 

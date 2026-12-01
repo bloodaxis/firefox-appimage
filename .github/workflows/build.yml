@@ -37,7 +37,10 @@ jobs:
         run: |
           version=$(curl -fsSL https://product-details.mozilla.org/1.0/firefox_versions.json |
             python3 -c 'import json,sys; print(json.load(sys.stdin)["LATEST_FIREFOX_VERSION"])')
-          tag="v$version-$(git rev-parse --short=7 HEAD)"
+          # Last commit that changed the build itself (not latest-build.txt).
+          rev=$(git log -1 --format=%h --abbrev=7 -- appdir tests build.sh .github/workflows/build.yml)
+          tag="v$version-$rev"
+          echo "rev=$rev" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           if gh release view "$tag" >/dev/null 2>&1 && [ "${{ inputs.force }}" != "true" ]; then
@@ -55,7 +58,7 @@ jobs:
 
       - name: Build and self-test
         if: steps.check.outputs.build == 'true'
-        run: FIREFOX_VERSION=${{ steps.check.outputs.version }} ./build.sh
+        run: FIREFOX_VERSION=${{ steps.check.outputs.version }} BUILD_REVISION=${{ steps.check.outputs.rev }} ./build.sh
 
       - name: Publish release
         if: steps.check.outputs.build == 'true'
@@ -63,8 +66,8 @@ jobs:
           tag=${{ steps.check.outputs.tag }}
           gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$tag" dist/Firefox-*.AppImage dist/Firefox-*.AppImage.zsync dist/SHA256SUMS \
-            --title "Firefox ${{ steps.check.outputs.version }} ($(git rev-parse --short=7 HEAD))" \
-            --notes "Mozilla Firefox ${{ steps.check.outputs.version }} with the customizations from commit $(git rev-parse --short=7 HEAD)." \
+            --title "Firefox ${{ steps.check.outputs.version }} (${{ steps.check.outputs.rev }})" \
+            --notes "Mozilla Firefox ${{ steps.check.outputs.version }} with the customizations from commit ${{ steps.check.outputs.rev }}." \
             --latest
           echo "Published $tag" >> "$GITHUB_STEP_SUMMARY"
 
@@ -75,4 +78,21 @@ jobs:
             --jq 'sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
           while read -r old; do
             gh release delete "$old" --yes --cleanup-tag
+          done
+
+      # GitHub disables scheduled workflows in public repos after 60 days
+      # without commits. Recording each release keeps the daily check alive
+      # (Firefox releases at least every 4 weeks). Pushes made with the
+      # workflow token do not start another run.
+      - name: Record the release
+        if: steps.check.outputs.build == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          printf '%s\n' "${{ steps.check.outputs.tag }}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > latest-build.txt
+          git add latest-build.txt
+          git commit -q -m "Built ${{ steps.check.outputs.tag }}"
+          for attempt in 1 2 3; do
+            git pull -q --rebase origin main && git push -q origin HEAD:main && break
+            sleep 5
           done
