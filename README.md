@@ -45,22 +45,25 @@ version or this repo changed. The 5 newest releases are kept.
 | `tests/run-selftest.sh` | Headless self-test of an AppDir or AppImage |
 | `tests/selftest.js` | The checks (loaded only when `BX_SELFTEST_SCRIPT` is set) |
 | `.github/workflows/build.yml` | Daily/push build and release |
-| `local/update-firefox.sh` | Installs the newest release to `~/AppImages/firefox.appimage` |
-| `local/firefox-appimage-update.{service,timer}` | Runs the updater daily (user units) |
+| `local/update-firefox.sh` | Installs the newest release to `~/AppImages/firefox.appimage` (run by hand) |
 
-## Local install
+## Updating
+
+Updates are installed by hand. Either download the newest release from GitHub
+and replace `~/AppImages/firefox.appimage`, or run:
 
 ```sh
-install -m755 local/update-firefox.sh ~/.local/bin/update-firefox-appimage
-cp local/firefox-appimage-update.{service,timer} ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now firefox-appimage-update.timer
-update-firefox-appimage   # install now
+local/update-firefox.sh
 ```
 
-The repo is private, so AppImage updaters that use the embedded zsync update
-information cannot reach it; the updater above uses the `gh` login instead.
-The replaced AppImage is kept in `~/.local/share/firefox-appimage/backup/`.
+It downloads the newest release with the `gh` login (the repo is private),
+checks SHA256SUMS and replaces the file with an atomic rename (a running
+Firefox keeps going; the new one starts on the next launch). The replaced
+AppImage is kept in `~/.local/share/firefox-appimage/backup/` (3 newest).
+
+Gear Lever's Firefox entry points to this repo (GithubUpdater), so it never
+falls back to the ivan-hc builds. It cannot download from a private repo,
+so its update check finds nothing.
 
 Build locally: `./build.sh` (`SKIP_SELFTEST=1` to skip the test,
 `FIREFOX_VERSION=x.y` for a specific release).
