@@ -31,6 +31,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # full history: the release tag uses the last build-changing commit
 
       - name: Check for a new build
         id: check
